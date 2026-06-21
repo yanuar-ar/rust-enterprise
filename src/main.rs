@@ -8,6 +8,7 @@ use rust_enterprise::config::Settings;
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
     dotenvy::dotenv().ok();
+    rust_enterprise::observability::init_tracing();
 
     let settings = Settings::from_env().unwrap_or_else(|e| {
         eprintln!("failed to load configuration: {e}");

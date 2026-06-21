@@ -5,7 +5,11 @@
 //! here so integration tests under `tests/` can import the crate as a library.
 
 pub mod config;
+pub mod db;
+pub mod error;
 pub mod modules;
+pub mod observability;
+pub mod redis;
 
 use actix_web::{App, HttpServer};
 use config::Settings;
