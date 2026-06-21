@@ -3,8 +3,8 @@
 # full-flow test via Bun, render the Step Breakdown table, then tear down.
 #
 # Usage:
-#   ./tests/load/load-test.sh                 # defaults: RPS=5, DURATION=30s
-#   RPS=10 DURATION=60s ./tests/load/load-test.sh
+#   ./tests/load/load-test.sh                 # standard test: RPS=100, DURATION=60s
+#   RPS=10 DURATION=30s ./tests/load/load-test.sh   # override
 #
 # Requires: cargo, k6, bun, and Postgres+Redis up (docker compose up -d).
 set -euo pipefail
@@ -25,8 +25,8 @@ export SERVER_PORT="${SERVER_PORT:-8080}"
 export SQLX_OFFLINE="${SQLX_OFFLINE:-true}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${SERVER_PORT}}"
 export BASE_URL
-export RPS="${RPS:-5}"
-export DURATION="${DURATION:-30s}"
+export RPS="${RPS:-100}"
+export DURATION="${DURATION:-60s}"
 
 echo "Building API..."
 cargo build --quiet

@@ -25,12 +25,15 @@ Per step: **Avg, P50, P95, P99, Type, Pass, Fail, Throughput**. Plus an
 ## Quick start (one command)
 ```bash
 docker compose up -d            # Postgres + Redis
-./tests/load/load-test.sh       # boots API (raised rate limit), runs, reports, tears down
+./tests/load/load-test.sh       # standard test: 100 TPS for 60s (rate limit off)
 ```
 Tune it with env vars:
 ```bash
-RPS=10 DURATION=60s ./tests/load/load-test.sh
+RPS=10 DURATION=30s ./tests/load/load-test.sh
 ```
+
+**Standard test = 100 TPS for 60s**, with the rate limit effectively disabled
+(`RATE_LIMIT_MAX_REQUESTS` is raised automatically by the wrapper).
 
 ## Against an already-running API
 ```bash
@@ -59,6 +62,18 @@ bun run tests/load/report.ts tests/load/results/summary.json
 - Raise `RATE_LIMIT_MAX_REQUESTS` when load testing; otherwise the per-IP limiter
   returns 429s and inflates the Fail counts.
 - Each iteration uses a unique email, so registrations don't collide.
+
+## Known result: 100 TPS on a single dev node
+The standard 100 TPS / 60s test **overwhelms a single-node dev setup** (~0% success):
+- `register` + `login` are **argon2-bound** (~300ms CPU each). On 8 cores the
+  sustainable rate is only a few dozen TPS for this flow.
+- Beyond that, hundreds of k6 VUs open connections faster than the server's
+  workers accept them, so most requests fail at the **TCP level** (status 0) — the
+  server logs only 2xx for the few it processes.
+- To actually serve 100 TPS: run multiple API instances behind a load balancer,
+  increase the sqlx pool size (`db::connect` max connections) and worker count,
+  and consider tuning argon2 params. A single dev box comfortably handles ~RPS 2–5
+  for this auth flow (100% success).
 
 [k6]: https://k6.io
 [Bun]: https://bun.sh

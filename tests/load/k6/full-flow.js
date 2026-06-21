@@ -5,7 +5,8 @@
 // JSON the Bun reporter (../report.ts) turns into the Step Breakdown table.
 //
 // Run via Bun: `bun run tests/load/run.ts` (recommended), or directly:
-//   k6 run -e BASE_URL=http://127.0.0.1:8080 -e RPS=5 -e DURATION=30s tests/load/k6/full-flow.js
+//   k6 run -e BASE_URL=http://127.0.0.1:8080 -e RPS=100 -e DURATION=60s tests/load/k6/full-flow.js
+// Default standard test: 100 TPS for 60s.
 //
 // NOTE: run the API with a high rate limit so the limiter doesn't skew results, e.g.
 //   RATE_LIMIT_MAX_REQUESTS=100000000 cargo run
@@ -14,8 +15,8 @@ import http from "k6/http";
 import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://127.0.0.1:8080";
-const RPS = parseInt(__ENV.RPS || "5", 10);
-const DURATION = __ENV.DURATION || "30s";
+const RPS = parseInt(__ENV.RPS || "100", 10);
+const DURATION = __ENV.DURATION || "60s";
 
 // --- Per-step definitions: label + Type (Real | Simulated | Mocked) ---------
 // All steps here are Real (they hit the live API + database). The Type column
