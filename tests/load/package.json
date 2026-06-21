@@ -1,0 +1,10 @@
+{
+  "name": "rust-enterprise-load",
+  "private": true,
+  "type": "module",
+  "description": "K6 + Bun load test for the auth full flow",
+  "scripts": {
+    "load": "bun run run.ts",
+    "report": "bun run report.ts"
+  }
+}
