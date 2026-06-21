@@ -12,3 +12,6 @@ Cargo.lock.orig
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Load test results
+tests/load/results/*.json
