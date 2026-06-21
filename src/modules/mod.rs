@@ -6,5 +6,6 @@
 //!
 //! Modules: `health`, `users`, `auth`.
 
+pub mod auth;
 pub mod health;
 pub mod users;

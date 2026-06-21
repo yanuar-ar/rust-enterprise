@@ -65,6 +65,9 @@ utoipa-swagger-ui = { version = "9", features = ["actix-web"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
 
+# HTTP client (third-party notification example seam)
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
 # Misc
 async-trait = "0.1"
 uuid = { version = "1", features = ["v4", "serde"] }
@@ -74,4 +77,3 @@ dotenvy = "0.15"
 [dev-dependencies]
 mockall = "0.13"
 wiremock = "0.6"
-reqwest = { version = "0.12", features = ["json"] }
