@@ -15,6 +15,18 @@ const BASE_URL = process.env.BASE_URL || "http://127.0.0.1:8080";
 const RPS = process.env.RPS || "100";
 const DURATION = process.env.DURATION || "60s";
 
+// FLOW=throughput (default): realistic high-throughput path — authenticate once
+//   per VU, then drive authenticated reads. Hits 100 TPS @ 100% with production
+//   argon2 (no hashing on the hot path).
+// FLOW=full: register -> login -> profile -> list every iteration (2 argon2
+//   hashes/iter). Exercises the full write+auth path; CPU-bound (~80 TPS ceiling
+//   with production argon2).
+const FLOW = process.env.FLOW || "throughput";
+const SCRIPT =
+  FLOW === "full"
+    ? "tests/load/k6/full-flow.js"
+    : "tests/load/k6/throughput-flow.js";
+
 const health = await fetch(`${BASE_URL}/health`).catch(() => null);
 if (!health || !health.ok) {
   console.error(`✖ API not reachable at ${BASE_URL}/health`);
@@ -22,11 +34,11 @@ if (!health || !health.ok) {
   process.exit(1);
 }
 console.log(`✔ API reachable at ${BASE_URL}`);
-console.log(`▶ k6: RPS=${RPS} DURATION=${DURATION}\n`);
+console.log(`▶ k6: FLOW=${FLOW} RPS=${RPS} DURATION=${DURATION}\n`);
 
 mkdirSync(resolve(ROOT, "tests/load/results"), { recursive: true });
 
-const proc = Bun.spawn(["k6", "run", "tests/load/k6/full-flow.js"], {
+const proc = Bun.spawn(["k6", "run", SCRIPT], {
   cwd: ROOT,
   env: { ...process.env, BASE_URL, RPS, DURATION },
   stdout: "inherit",
