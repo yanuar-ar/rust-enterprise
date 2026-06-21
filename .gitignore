@@ -1,0 +1,14 @@
+# Rust
+/target
+**/*.rs.bk
+Cargo.lock.orig
+
+# Environment (committed: .env.example only)
+.env
+
+# Editor / OS
+.DS_Store
+*.swp
+
+# Claude Code worktrees
+.claude/worktrees/
