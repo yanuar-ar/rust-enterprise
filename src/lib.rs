@@ -11,6 +11,7 @@ pub mod middleware;
 pub mod modules;
 pub mod observability;
 pub mod redis;
+pub mod security;
 
 use actix_web::{App, HttpServer};
 use config::Settings;
