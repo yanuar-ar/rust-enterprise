@@ -15,13 +15,12 @@ const BASE_URL = process.env.BASE_URL || "http://127.0.0.1:8080";
 const RPS = process.env.RPS || "100";
 const DURATION = process.env.DURATION || "60s";
 
-// FLOW=throughput (default): realistic high-throughput path — authenticate once
-//   per VU, then drive authenticated reads. Hits 100 TPS @ 100% with production
-//   argon2 (no hashing on the hot path).
-// FLOW=full: register -> login -> profile -> list every iteration (2 argon2
-//   hashes/iter). Exercises the full write+auth path; CPU-bound (~80 TPS ceiling
-//   with production argon2).
-const FLOW = process.env.FLOW || "throughput";
+// FLOW=full (default): register -> login -> profile -> list every iteration
+//   (2 argon2 hashes/iter). Exercises the full write+auth path; CPU-bound
+//   (~80 TPS ceiling with production argon2).
+// FLOW=throughput: authenticate once per VU, then drive authenticated reads —
+//   hits 100 TPS @ 100% with production argon2 (no hashing on the hot path).
+const FLOW = process.env.FLOW || "full";
 const SCRIPT =
   FLOW === "full"
     ? "tests/load/k6/full-flow.js"

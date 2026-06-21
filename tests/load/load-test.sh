@@ -8,10 +8,11 @@
 #   Terminal A:  ./tests/load/serve.sh
 #   Terminal B:  ./tests/load/load-test.sh            # standard: 100 TPS for 60s
 #                RPS=80 DURATION=60s ./tests/load/load-test.sh
-#                FLOW=full RPS=80 ./tests/load/load-test.sh   # full write+auth path
+#                FLOW=throughput RPS=100 ./tests/load/load-test.sh   # auth-reuse reads
 #
-# FLOW=throughput (default): auth once, then authenticated reads — 100 TPS @ 100%
-#   with production argon2. FLOW=full: register+login every iteration (CPU-bound).
+# FLOW=full (default): register+login+profile+list every iteration (CPU-bound,
+#   ~80 TPS ceiling with production argon2). FLOW=throughput: auth once then
+#   authenticated reads — 100 TPS @ 100% with production argon2.
 #
 # Requires: k6, bun, and the API running (see serve.sh). Postgres+Redis up.
 set -euo pipefail

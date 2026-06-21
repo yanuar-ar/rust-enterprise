@@ -49,8 +49,11 @@ export const options = {
       rate: RPS,
       timeUnit: "1s",
       duration: DURATION,
-      preAllocatedVUs: Math.max(20, RPS * 5),
-      maxVUs: Math.max(50, RPS * 20),
+      // VU pool is overridable. Capping maxVUs prevents the runaway-VU thrash
+      // spiral when the server is at its argon2 ceiling (k6 drops excess
+      // iterations instead of piling on hundreds of concurrent 19 MiB hashes).
+      preAllocatedVUs: parseInt(__ENV.PRE_VUS || `${Math.max(20, RPS * 5)}`, 10),
+      maxVUs: parseInt(__ENV.MAX_VUS || `${Math.max(50, RPS * 20)}`, 10),
     },
   },
 };

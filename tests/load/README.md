@@ -5,21 +5,7 @@ orchestrated/reported with [Bun].
 
 ## Two flows
 
-### `FLOW=throughput` (default) — `k6/throughput-flow.js`
-The realistic high-throughput path. Each VU authenticates **once** (register +
-login, not measured), then the measured steady-state is authenticated reads:
-
-| # | Step        | Type | What it does |
-|---|-------------|------|--------------|
-| 1 | Get Profile | Real | `GET /auth/me` — JWT-validated. |
-| 2 | Get User    | Real | `GET /users/{id}`. |
-| 3 | List Users  | Real | `GET /users?limit=20`. |
-
-This is how real 100 TPS traffic behaves — authenticate per session, reuse the
-JWT — so password hashing stays off the hot path. **Hits 100 TPS @ 100% with
-production argon2, no scaling.**
-
-### `FLOW=full` — `k6/full-flow.js`
+### `FLOW=full` (default) — `k6/full-flow.js`
 The complete write+auth path, every iteration:
 
 | # | Step        | Type | What it does |
@@ -29,8 +15,26 @@ The complete write+auth path, every iteration:
 | 3 | Get Profile | Real | `GET /auth/me`. |
 | 4 | List Users  | Real | `GET /users?limit=20`. |
 
-Two argon2 hashes per iteration → **CPU-bound (~80 TPS ceiling)** with production
-argon2. Use it to measure the registration/login path, not peak API throughput.
+Two argon2 hashes per iteration. Because argon2 is **memory-hard** (19 MiB/hash),
+high concurrency saturates memory bandwidth and per-hash time balloons — so this
+flow is **bound well below 80 TPS** with production argon2 on a single node
+(measured ~37 full-flows/s sustained at 100%, contended dev box). Use it to
+measure the registration/login path, not peak API throughput. Cap k6's VU pool
+(`MAX_VUS`) to avoid a runaway-VU thrash spiral at the ceiling.
+
+### `FLOW=throughput` — `k6/throughput-flow.js`
+The realistic high-throughput path. Each VU authenticates **once** (register +
+login, not measured), then the measured steady-state is authenticated reads:
+
+| # | Step        | Type | What it does |
+|---|-------------|------|--------------|
+| 1 | Get Profile | Real | `GET /auth/me` — JWT-validated. |
+| 2 | Get User    | Real | `GET /users/{id}`. |
+| 3 | List Users  | Real | `GET /users?limit=20`. |
+
+This is how real high-RPS traffic behaves — authenticate per session, reuse the
+JWT — so password hashing stays off the hot path. **Hits 100 TPS @ 100% with
+production argon2, no scaling.**
 
 **Type** semantics: `Real` = hits the real service + database. `Simulated` /
 `Mocked` are available for flows that stub a dependency.
