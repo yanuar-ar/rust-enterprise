@@ -33,6 +33,21 @@ export SERVER_PORT="${SERVER_PORT:-8080}"
 export SQLX_OFFLINE="${SQLX_OFFLINE:-true}"
 export RUST_LOG="${RUST_LOG:-warn}"
 
+# Restart Docker (postgres + redis) before every load-test session for a clean
+# baseline (frees accumulated container CPU/memory). Set SKIP_DOCKER_RESTART=1 to skip.
+if [ "${SKIP_DOCKER_RESTART:-0}" != "1" ]; then
+  echo "Restarting Docker (postgres + redis)..."
+  docker compose restart
+  echo "Waiting for postgres + redis..."
+  for _ in $(seq 1 60); do
+    if docker exec rust-enterprise-postgres pg_isready -U app -d app >/dev/null 2>&1 \
+      && docker exec rust-enterprise-redis redis-cli ping >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.5
+  done
+fi
+
 echo "Building release..."
 cargo build --release --quiet
 
