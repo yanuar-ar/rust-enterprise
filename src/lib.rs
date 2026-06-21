@@ -14,8 +14,10 @@ pub mod openapi;
 pub mod redis;
 pub mod security;
 
+use std::net::TcpListener;
 use std::sync::Arc;
 
+use actix_web::dev::Server;
 use actix_web::{web, App, HttpServer};
 use sqlx::PgPool;
 use utoipa::OpenApi;
@@ -80,13 +82,9 @@ pub fn configure_app(cfg: &mut web::ServiceConfig, deps: &AppDeps) {
         );
 }
 
-/// Build and run the HTTP server with graceful shutdown.
-pub async fn run(settings: Settings) -> std::io::Result<()> {
-    let deps = AppDeps::initialize(settings)
-        .await
-        .map_err(|e| std::io::Error::other(format!("startup failed: {e}")))?;
-
-    let bind = deps.settings.server.bind_address();
+/// Build the HTTP server bound to an existing listener. Shared by `run` and the
+/// integration tests (which bind port 0 and inject a test pool).
+pub fn build_server(listener: TcpListener, deps: AppDeps) -> std::io::Result<Server> {
     let rate_limit = deps.settings.rate_limit.clone();
     let redis = deps.redis.clone();
     let deps = Arc::new(deps);
@@ -94,9 +92,7 @@ pub async fn run(settings: Settings) -> std::io::Result<()> {
     // Built once so all workers share a single metrics registry.
     let prometheus = observability::metrics();
 
-    tracing::info!(address = %bind, "starting HTTP server");
-
-    HttpServer::new(move || {
+    let server = HttpServer::new(move || {
         // Registration order is outermost-first: metrics wrap everything,
         // then per-request logging, then rate limiting closest to handlers.
         App::new()
@@ -111,7 +107,21 @@ pub async fn run(settings: Settings) -> std::io::Result<()> {
             .configure(|cfg| configure_app(cfg, &deps))
     })
     .shutdown_timeout(30)
-    .bind(bind)?
-    .run()
-    .await
+    .listen(listener)?
+    .run();
+
+    Ok(server)
+}
+
+/// Initialize dependencies and run the HTTP server with graceful shutdown.
+pub async fn run(settings: Settings) -> std::io::Result<()> {
+    let deps = AppDeps::initialize(settings)
+        .await
+        .map_err(|e| std::io::Error::other(format!("startup failed: {e}")))?;
+
+    let bind = deps.settings.server.bind_address();
+    let listener = TcpListener::bind(&bind)?;
+    tracing::info!(address = %bind, "starting HTTP server");
+
+    build_server(listener, deps)?.await
 }

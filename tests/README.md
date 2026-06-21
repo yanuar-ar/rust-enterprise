@@ -1,0 +1,33 @@
+# Integration tests
+
+End-to-end tests for the full HTTP stack against **real** dependencies.
+
+## Strategy
+- **One test binary** — `tests/integrations.rs` is the entry; suites live in
+  `tests/integrations/` (`helpers`, `health`, `users`, `auth`).
+- **Database**: `#[sqlx::test]` provisions a fresh, isolated database per test
+  (migrations auto-applied) and injects a `PgPool`. Failing tests keep their DB
+  for inspection; passing tests are cleaned up.
+- **App**: `helpers::spawn_app` binds port 0 and runs the real app factory
+  (`rust_enterprise::build_server`) with the injected pool.
+- **Redis**: real, with a unique per-test key prefix for isolation.
+- **Third party**: the notification client points at a `wiremock` server
+  (`base_url` injected via config), so no real outbound calls are made.
+
+## Prerequisites
+Postgres + Redis running (see `docker-compose.yml`) and env set:
+
+```bash
+export DATABASE_URL=postgres://app:app@localhost:5433/app
+export REDIS_URL=redis://localhost:6380
+cargo test
+```
+
+`#[sqlx::test]` needs `DATABASE_URL` to create per-test databases.
+
+## Coverage
+- `health.rs` — liveness, readiness (DB+Redis up), `/metrics`.
+- `users.rs` — full CRUD round-trip; duplicate (409), missing (404), invalid (422).
+- `auth.rs` — register → login → `/auth/me`; wrong password / no token (401);
+  duplicate registration (409, no notification); expired token (401); rate limit
+  (429 + `Retry-After`). Notification calls asserted via wiremock.
