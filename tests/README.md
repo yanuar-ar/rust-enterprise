@@ -14,6 +14,15 @@ End-to-end tests for the full HTTP stack against **real** dependencies.
 - **Third party**: the notification client points at a `wiremock` server
   (`base_url` injected via config), so no real outbound calls are made.
 
+## Parallel-safe by design
+Tests run concurrently (default `cargo test`) with no cross-test interference:
+- **DB**: each test gets its own database (`#[sqlx::test]`).
+- **Redis**: each app uses a unique UUID key prefix, so rate-limit counters never collide.
+- **Network**: each app binds port 0 (a free random port).
+- **Third party**: each test has its own `wiremock` server.
+
+Verified green at `--test-threads=16`. No `--test-threads=1` needed.
+
 ## Prerequisites
 Postgres + Redis running (see `docker-compose.yml`) and env set:
 
