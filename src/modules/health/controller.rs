@@ -20,7 +20,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
     tag = "health",
     responses((status = 200, description = "Process is alive", body = LivenessResponse))
 )]
-async fn liveness() -> HttpResponse {
+pub async fn liveness() -> HttpResponse {
     HttpResponse::Ok().json(LivenessResponse {
         status: "ok".to_string(),
     })
@@ -36,7 +36,7 @@ async fn liveness() -> HttpResponse {
         (status = 503, description = "One or more dependencies unhealthy", body = ReadinessResponse)
     )
 )]
-async fn readiness(db: web::Data<PgPool>, redis: web::Data<RedisPool>) -> HttpResponse {
+pub async fn readiness(db: web::Data<PgPool>, redis: web::Data<RedisPool>) -> HttpResponse {
     let report = service::readiness(db.get_ref(), redis.get_ref()).await;
     let body = ReadinessResponse {
         status: if report.is_ready() {

@@ -27,7 +27,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         (status = 422, description = "Validation error")
     )
 )]
-async fn register(
+pub async fn register(
     svc: web::Data<AuthService>,
     body: web::Json<RegisterRequest>,
 ) -> Result<HttpResponse, AppError> {
@@ -46,7 +46,7 @@ async fn register(
         (status = 422, description = "Validation error")
     )
 )]
-async fn login(
+pub async fn login(
     svc: web::Data<AuthService>,
     body: web::Json<LoginRequest>,
 ) -> Result<HttpResponse, AppError> {
@@ -64,7 +64,7 @@ async fn login(
         (status = 401, description = "Unauthorized")
     )
 )]
-async fn me(svc: web::Data<AuthService>, user: AuthUser) -> Result<HttpResponse, AppError> {
+pub async fn me(svc: web::Data<AuthService>, user: AuthUser) -> Result<HttpResponse, AppError> {
     let profile = svc.me(user.user_id).await?;
     Ok(HttpResponse::Ok().json(profile))
 }

@@ -29,7 +29,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         (status = 422, description = "Validation error")
     )
 )]
-async fn create(
+pub async fn create(
     svc: web::Data<UserService>,
     body: web::Json<CreateUserRequest>,
 ) -> Result<HttpResponse, AppError> {
@@ -45,7 +45,7 @@ async fn create(
            ("offset" = Option<i64>, Query, description = "skip items")),
     responses((status = 200, description = "List users", body = [super::dto::UserResponse]))
 )]
-async fn list(
+pub async fn list(
     svc: web::Data<UserService>,
     query: web::Query<Pagination>,
 ) -> Result<HttpResponse, AppError> {
@@ -62,7 +62,10 @@ async fn list(
         (status = 404, description = "Not found")
     )
 )]
-async fn get(svc: web::Data<UserService>, path: web::Path<Uuid>) -> Result<HttpResponse, AppError> {
+pub async fn get(
+    svc: web::Data<UserService>,
+    path: web::Path<Uuid>,
+) -> Result<HttpResponse, AppError> {
     let user = svc.get(path.into_inner()).await?;
     Ok(HttpResponse::Ok().json(user))
 }
@@ -77,7 +80,7 @@ async fn get(svc: web::Data<UserService>, path: web::Path<Uuid>) -> Result<HttpR
         (status = 422, description = "Validation error")
     )
 )]
-async fn update(
+pub async fn update(
     svc: web::Data<UserService>,
     path: web::Path<Uuid>,
     body: web::Json<UpdateUserRequest>,
@@ -96,7 +99,7 @@ async fn update(
         (status = 404, description = "Not found")
     )
 )]
-async fn delete(
+pub async fn delete(
     svc: web::Data<UserService>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {

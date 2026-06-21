@@ -10,19 +10,108 @@ pub mod error;
 pub mod middleware;
 pub mod modules;
 pub mod observability;
+pub mod openapi;
 pub mod redis;
 pub mod security;
 
-use actix_web::{App, HttpServer};
-use config::Settings;
+use std::sync::Arc;
 
-/// Build and run the HTTP server.
-///
-/// Wiring (shared `web::Data`, middleware, per-module routes) is fleshed out in
-/// later implementation units; this is the minimal compiling skeleton.
+use actix_web::{web, App, HttpServer};
+use sqlx::PgPool;
+use utoipa::OpenApi;
+use utoipa_swagger_ui::SwaggerUi;
+
+use config::Settings;
+use middleware::{RateLimit, RequestLogging};
+use modules::auth::notification::{HttpNotificationClient, NotificationClient};
+use modules::auth::service::AuthService;
+use modules::users::repository::{PgUsersRepository, UsersRepository};
+use modules::users::service::UserService;
+use redis::RedisPool;
+
+/// Shared application dependencies, assembled once at startup.
+pub struct AppDeps {
+    pub settings: Settings,
+    pub pool: PgPool,
+    pub redis: RedisPool,
+}
+
+impl AppDeps {
+    /// Connect to PostgreSQL (running migrations) and Redis.
+    pub async fn initialize(settings: Settings) -> Result<Self, Box<dyn std::error::Error>> {
+        let pool = db::connect(&settings.database_url, 10).await?;
+        db::run_migrations(&pool).await?;
+        let redis = redis::connect(&settings.redis_url)?;
+        Ok(Self {
+            settings,
+            pool,
+            redis,
+        })
+    }
+}
+
+/// Configure a fully-wired `App`: shared `web::Data`, middleware, module routes,
+/// and Swagger UI. Extracted so both `run` and integration tests build an
+/// identical application.
+pub fn configure_app(cfg: &mut web::ServiceConfig, deps: &AppDeps) {
+    let settings = deps.settings.clone();
+
+    // Repositories (trait objects) wired to concrete sqlx implementations.
+    let users_repo: Arc<dyn UsersRepository> = Arc::new(PgUsersRepository::new(deps.pool.clone()));
+    let notifier: Arc<dyn NotificationClient> = Arc::new(HttpNotificationClient::new(
+        settings.notification.base_url.clone(),
+    ));
+
+    // Services registered individually (granular extraction in handlers).
+    let user_service = UserService::new(users_repo.clone());
+    let auth_service = AuthService::new(users_repo, notifier, settings.clone());
+
+    cfg.app_data(web::Data::new(settings))
+        .app_data(web::Data::new(deps.pool.clone()))
+        .app_data(web::Data::new(deps.redis.clone()))
+        .app_data(web::Data::new(user_service))
+        .app_data(web::Data::new(auth_service))
+        .configure(modules::health::controller::configure)
+        .configure(modules::users::controller::configure)
+        .configure(modules::auth::controller::configure)
+        .service(
+            SwaggerUi::new("/swagger-ui/{_:.*}")
+                .url("/api-docs/openapi.json", openapi::ApiDoc::openapi()),
+        );
+}
+
+/// Build and run the HTTP server with graceful shutdown.
 pub async fn run(settings: Settings) -> std::io::Result<()> {
-    let bind = settings.server.bind_address();
+    let deps = AppDeps::initialize(settings)
+        .await
+        .map_err(|e| std::io::Error::other(format!("startup failed: {e}")))?;
+
+    let bind = deps.settings.server.bind_address();
+    let rate_limit = deps.settings.rate_limit.clone();
+    let redis = deps.redis.clone();
+    let deps = Arc::new(deps);
+
+    // Built once so all workers share a single metrics registry.
+    let prometheus = observability::metrics();
+
     tracing::info!(address = %bind, "starting HTTP server");
 
-    HttpServer::new(App::new).bind(bind)?.run().await
+    HttpServer::new(move || {
+        // Registration order is outermost-first: metrics wrap everything,
+        // then per-request logging, then rate limiting closest to handlers.
+        App::new()
+            .wrap(prometheus.clone())
+            .wrap(RequestLogging)
+            .wrap(RateLimit::new(
+                redis.clone(),
+                rate_limit.max_requests,
+                rate_limit.window_seconds,
+                rate_limit.key_prefix.clone(),
+            ))
+            .configure(|cfg| configure_app(cfg, &deps))
+    })
+    .shutdown_timeout(30)
+    .bind(bind)?
+    .run()
+    .await
 }
