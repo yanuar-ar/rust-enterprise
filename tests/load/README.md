@@ -71,16 +71,30 @@ bun run tests/load/report.ts tests/load/results/summary.json
 - Each iteration uses a unique email, so registrations don't collide.
 
 ## Measured capacity (release build, single 8-core dev node)
+
+With **default** argon2 (OWASP: 19 MiB, t=2) — auth is CPU-bound:
 | Target | Actual throughput | Success | E2E P99 | Verdict |
 |--------|-------------------|---------|---------|---------|
-| 50 TPS | ~50/s | ~100% | 0.3–1.1s | ✅ healthy |
-| 80 TPS | ~80/s | ~99.7% | ~0.24s | ✅ healthy |
+| 50 TPS | ~50/s | ~100% | 0.3–1.1s | ✅ |
+| 80 TPS | ~80/s | ~99.7% | ~0.24s | ✅ |
 | 100 TPS | ~35/s | 96.8% of reduced load | ~68s | ❌ saturates |
 
-The sustainable ceiling for this argon2-heavy auth flow is **~80 TPS**; it falls off
-a cliff before 100 TPS (register/login are CPU-bound by argon2). To serve 100 TPS+:
-run multiple API instances behind a load balancer, raise the sqlx pool size and
-worker count, and/or tune argon2 parameters.
+With a **lighter** argon2 profile (4 MiB, t=1, p=1) — auth is no longer the bottleneck:
+| Target | Actual throughput | Success | E2E P99 | Verdict |
+|--------|-------------------|---------|---------|---------|
+| 100 TPS | **99.99/s** | **100%** | **49ms** | ✅ |
+
+### Reaching 100 TPS
+Tune argon2 cost via env (see `ARGON2_*` in `.env.example`). `serve.sh` honors
+overrides from the caller:
+```bash
+ARGON2_MEMORY_KIB=4096 ARGON2_ITERATIONS=1 ARGON2_PARALLELISM=1 ./tests/load/serve.sh
+RPS=100 DURATION=60s ./tests/load/load-test.sh
+```
+**Trade-off:** lighter params = weaker password hashing. Keep strong defaults in
+production and scale horizontally (multiple instances + load balancer, bigger sqlx
+pool/worker count) instead, or pick a profile that meets both your security bar and
+throughput target.
 
 **Always load test with a release build.** A debug build makes argon2 ~50× slower
 (register ~3s vs ~30ms), which collapses results and is not representative.

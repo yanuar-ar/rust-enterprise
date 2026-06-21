@@ -7,6 +7,8 @@
 use std::str::FromStr;
 use std::time::Duration;
 
+use argon2::Params;
+
 /// Top-level application settings.
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -16,6 +18,7 @@ pub struct Settings {
     pub jwt: JwtSettings,
     pub rate_limit: RateLimitSettings,
     pub notification: NotificationSettings,
+    pub argon2: Argon2Settings,
 }
 
 #[derive(Debug, Clone)]
@@ -53,6 +56,45 @@ impl RateLimitSettings {
 #[derive(Debug, Clone)]
 pub struct NotificationSettings {
     pub base_url: String,
+}
+
+/// Argon2id cost parameters. Defaults follow OWASP guidance (19 MiB, t=2, p=1).
+/// Lower them to raise auth throughput (load testing / lower-security contexts) —
+/// at the cost of weaker password hashing.
+#[derive(Debug, Clone)]
+pub struct Argon2Settings {
+    /// Memory cost in KiB.
+    pub memory_kib: u32,
+    /// Iterations (time cost).
+    pub iterations: u32,
+    /// Degree of parallelism (lanes).
+    pub parallelism: u32,
+}
+
+impl Default for Argon2Settings {
+    fn default() -> Self {
+        Self {
+            memory_kib: 19456,
+            iterations: 2,
+            parallelism: 1,
+        }
+    }
+}
+
+impl Argon2Settings {
+    /// Build argon2 `Params` from the configured costs.
+    pub fn params(&self) -> Result<Params, argon2::Error> {
+        Params::new(self.memory_kib, self.iterations, self.parallelism, None)
+    }
+
+    /// Cheap parameters for fast unit tests (NOT for production).
+    pub fn fast_for_tests() -> Self {
+        Self {
+            memory_kib: 8,
+            iterations: 1,
+            parallelism: 1,
+        }
+    }
 }
 
 /// Configuration loading errors.
@@ -97,6 +139,11 @@ impl Settings {
             },
             notification: NotificationSettings {
                 base_url: optional(&get, "NOTIFICATION_BASE_URL", "http://localhost:9999"),
+            },
+            argon2: Argon2Settings {
+                memory_kib: parse_or(&get, "ARGON2_MEMORY_KIB", 19456)?,
+                iterations: parse_or(&get, "ARGON2_ITERATIONS", 2)?,
+                parallelism: parse_or(&get, "ARGON2_PARALLELISM", 1)?,
             },
         })
     }
@@ -214,6 +261,26 @@ mod tests {
 
         mod edge_cases {
             use super::*;
+
+            #[test]
+            fn argon2_defaults_apply_and_env_overrides() {
+                // Defaults when unset.
+                let s = Settings::build(getter(&complete_pairs())).unwrap();
+                assert_eq!(s.argon2.memory_kib, 19456);
+                assert_eq!(s.argon2.iterations, 2);
+                assert_eq!(s.argon2.parallelism, 1);
+                assert!(s.argon2.params().is_ok());
+
+                // Overridden via env (lighter profile for throughput).
+                let mut pairs = complete_pairs();
+                pairs.push(("ARGON2_MEMORY_KIB", "4096"));
+                pairs.push(("ARGON2_ITERATIONS", "1"));
+                pairs.push(("ARGON2_PARALLELISM", "2"));
+                let s = Settings::build(getter(&pairs)).unwrap();
+                assert_eq!(s.argon2.memory_kib, 4096);
+                assert_eq!(s.argon2.iterations, 1);
+                assert_eq!(s.argon2.parallelism, 2);
+            }
 
             #[test]
             fn applies_defaults_when_optional_missing() {

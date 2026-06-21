@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use argon2::Params;
 use uuid::Uuid;
 
 use super::dto::{CreateUserRequest, UserResponse};
@@ -12,19 +13,22 @@ use crate::security;
 
 pub struct UserService {
     repo: Arc<dyn UsersRepository>,
+    argon2: Params,
 }
 
 impl UserService {
-    pub fn new(repo: Arc<dyn UsersRepository>) -> Self {
-        Self { repo }
+    pub fn new(repo: Arc<dyn UsersRepository>, argon2: Params) -> Self {
+        Self { repo, argon2 }
     }
 
     /// Create a user: hash the password off the async worker, then persist.
     pub async fn create(&self, req: CreateUserRequest) -> Result<UserResponse, AppError> {
         let password = req.password;
-        let password_hash = tokio::task::spawn_blocking(move || security::hash_password(&password))
-            .await
-            .map_err(|e| AppError::Internal(format!("hashing task failed: {e}")))??;
+        let params = self.argon2.clone();
+        let password_hash =
+            tokio::task::spawn_blocking(move || security::hash_password(&password, params))
+                .await
+                .map_err(|e| AppError::Internal(format!("hashing task failed: {e}")))??;
 
         let user = self
             .repo
@@ -61,8 +65,13 @@ impl UserService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Argon2Settings;
     use crate::modules::users::repository::{MockUsersRepository, User};
     use chrono::Utc;
+
+    fn test_params() -> Params {
+        Argon2Settings::fast_for_tests().params().unwrap()
+    }
 
     fn sample_user(email: &str, name: &str) -> User {
         User {
@@ -102,7 +111,7 @@ mod tests {
                     .times(1)
                     .returning(|new| Ok(sample_user(&new.email, &new.name)));
 
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 let resp = svc.create(create_req("a@b.test", "Alice")).await.unwrap();
                 assert_eq!(resp.email, "a@b.test");
                 assert_eq!(resp.name, "Alice");
@@ -118,7 +127,7 @@ mod tests {
                 repo.expect_create()
                     .returning(|_| Err(AppError::Conflict("email already exists".into())));
 
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 let err = svc
                     .create(create_req("dup@b.test", "Dup"))
                     .await
@@ -160,7 +169,7 @@ mod tests {
                 repo.expect_find_by_id()
                     .withf(move |arg: &Uuid| *arg == id)
                     .returning(|_| Ok(sample_user("a@b.test", "Alice")));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert_eq!(svc.get(id).await.unwrap().email, "a@b.test");
             }
         }
@@ -173,7 +182,7 @@ mod tests {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_find_by_id()
                     .returning(|_| Err(AppError::NotFound));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert!(matches!(
                     svc.get(Uuid::new_v4()).await.unwrap_err(),
                     AppError::NotFound
@@ -193,7 +202,7 @@ mod tests {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_update_name()
                     .returning(|_, name| Ok(sample_user("a@b.test", name)));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 let resp = svc.update_name(Uuid::new_v4(), "Renamed").await.unwrap();
                 assert_eq!(resp.name, "Renamed");
             }
@@ -207,7 +216,7 @@ mod tests {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_update_name()
                     .returning(|_, _| Err(AppError::NotFound));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert!(matches!(
                     svc.update_name(Uuid::new_v4(), "X").await.unwrap_err(),
                     AppError::NotFound
@@ -226,7 +235,7 @@ mod tests {
             async fn removes_existing_user() {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_delete().times(1).returning(|_| Ok(()));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert!(svc.delete(Uuid::new_v4()).await.is_ok());
             }
         }
@@ -238,7 +247,7 @@ mod tests {
             async fn missing_id_is_not_found() {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_delete().returning(|_| Err(AppError::NotFound));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert!(matches!(
                     svc.delete(Uuid::new_v4()).await.unwrap_err(),
                     AppError::NotFound
@@ -262,7 +271,7 @@ mod tests {
                         sample_user("c@d.test", "C"),
                     ])
                 });
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert_eq!(svc.list(20, 0).await.unwrap().len(), 2);
             }
         }
@@ -274,7 +283,7 @@ mod tests {
             async fn empty_table_returns_empty_list() {
                 let mut repo = MockUsersRepository::new();
                 repo.expect_list().returning(|_, _| Ok(vec![]));
-                let svc = UserService::new(Arc::new(repo));
+                let svc = UserService::new(Arc::new(repo), test_params());
                 assert!(svc.list(20, 0).await.unwrap().is_empty());
             }
         }

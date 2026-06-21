@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use argon2::Params;
 use uuid::Uuid;
 
 use super::dto::{LoginRequest, RegisterRequest, TokenResponse};
@@ -20,6 +21,7 @@ pub struct AuthService {
     users: Arc<dyn UsersRepository>,
     notifier: Arc<dyn NotificationClient>,
     settings: Settings,
+    argon2: Params,
 }
 
 impl AuthService {
@@ -27,20 +29,24 @@ impl AuthService {
         users: Arc<dyn UsersRepository>,
         notifier: Arc<dyn NotificationClient>,
         settings: Settings,
+        argon2: Params,
     ) -> Self {
         Self {
             users,
             notifier,
             settings,
+            argon2,
         }
     }
 
     /// Register a new account, fire a best-effort welcome notification, and issue a token.
     pub async fn register(&self, req: RegisterRequest) -> Result<TokenResponse, AppError> {
         let password = req.password;
-        let password_hash = tokio::task::spawn_blocking(move || security::hash_password(&password))
-            .await
-            .map_err(|e| AppError::Internal(format!("hashing task failed: {e}")))??;
+        let params = self.argon2.clone();
+        let password_hash =
+            tokio::task::spawn_blocking(move || security::hash_password(&password, params))
+                .await
+                .map_err(|e| AppError::Internal(format!("hashing task failed: {e}")))??;
 
         let user = self
             .users
@@ -101,10 +107,15 @@ impl AuthService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Argon2Settings;
     use crate::middleware::auth::decode_token;
     use crate::modules::auth::notification::MockNotificationClient;
     use crate::modules::users::repository::{MockUsersRepository, User};
     use chrono::Utc;
+
+    fn test_params() -> Params {
+        Argon2Settings::fast_for_tests().params().unwrap()
+    }
 
     fn test_settings() -> Settings {
         Settings::build(|key| match key {
@@ -121,7 +132,7 @@ mod tests {
         User {
             id: Uuid::new_v4(),
             email: email.to_string(),
-            password_hash: security::hash_password(password).unwrap(),
+            password_hash: security::hash_password(password, test_params()).unwrap(),
             name: name.to_string(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -157,7 +168,12 @@ mod tests {
                     .returning(|_, _| Ok(()));
 
                 let settings = test_settings();
-                let svc = AuthService::new(Arc::new(users), Arc::new(notifier), settings.clone());
+                let svc = AuthService::new(
+                    Arc::new(users),
+                    Arc::new(notifier),
+                    settings.clone(),
+                    test_params(),
+                );
                 let token = svc.register(register_req("a@b.test")).await.unwrap();
 
                 assert_eq!(token.token_type, "Bearer");
@@ -180,7 +196,12 @@ mod tests {
                 // Notification must NOT be attempted when creation fails.
                 notifier.expect_send_welcome().times(0);
 
-                let svc = AuthService::new(Arc::new(users), Arc::new(notifier), test_settings());
+                let svc = AuthService::new(
+                    Arc::new(users),
+                    Arc::new(notifier),
+                    test_settings(),
+                    test_params(),
+                );
                 let err = svc.register(register_req("dup@b.test")).await.unwrap_err();
                 assert!(matches!(err, AppError::Conflict(_)));
             }
@@ -216,7 +237,12 @@ mod tests {
 
                 let notifier = MockNotificationClient::new();
                 let settings = test_settings();
-                let svc = AuthService::new(Arc::new(users), Arc::new(notifier), settings.clone());
+                let svc = AuthService::new(
+                    Arc::new(users),
+                    Arc::new(notifier),
+                    settings.clone(),
+                    test_params(),
+                );
 
                 let token = svc
                     .login(LoginRequest {
@@ -245,6 +271,7 @@ mod tests {
                     Arc::new(users),
                     Arc::new(MockNotificationClient::new()),
                     test_settings(),
+                    test_params(),
                 );
                 let err = svc
                     .login(LoginRequest {
@@ -265,6 +292,7 @@ mod tests {
                     Arc::new(users),
                     Arc::new(MockNotificationClient::new()),
                     test_settings(),
+                    test_params(),
                 );
                 let err = svc
                     .login(LoginRequest {

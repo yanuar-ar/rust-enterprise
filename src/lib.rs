@@ -64,9 +64,15 @@ pub fn configure_app(cfg: &mut web::ServiceConfig, deps: &AppDeps) {
         settings.notification.base_url.clone(),
     ));
 
+    // Argon2 cost params from config (built once; cheap to clone).
+    let argon2_params = settings
+        .argon2
+        .params()
+        .expect("invalid argon2 configuration");
+
     // Services registered individually (granular extraction in handlers).
-    let user_service = UserService::new(users_repo.clone());
-    let auth_service = AuthService::new(users_repo, notifier, settings.clone());
+    let user_service = UserService::new(users_repo.clone(), argon2_params.clone());
+    let auth_service = AuthService::new(users_repo, notifier, settings.clone(), argon2_params);
 
     cfg.app_data(web::Data::new(settings))
         .app_data(web::Data::new(deps.pool.clone()))

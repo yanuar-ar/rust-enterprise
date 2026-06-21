@@ -10,11 +10,22 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Capture any ARGON2_* overrides from the caller so they win over .env
+# (lets you load test a lighter profile without editing .env), e.g.:
+#   ARGON2_MEMORY_KIB=4096 ARGON2_ITERATIONS=1 ./tests/load/serve.sh
+_a_mem="${ARGON2_MEMORY_KIB:-}"
+_a_iter="${ARGON2_ITERATIONS:-}"
+_a_par="${ARGON2_PARALLELISM:-}"
+
 if [ -f .env ]; then
   set -a
   . ./.env
   set +a
 fi
+
+[ -n "${_a_mem}" ] && export ARGON2_MEMORY_KIB="${_a_mem}"
+[ -n "${_a_iter}" ] && export ARGON2_ITERATIONS="${_a_iter}"
+[ -n "${_a_par}" ] && export ARGON2_PARALLELISM="${_a_par}"
 
 export RATE_LIMIT_MAX_REQUESTS="${RATE_LIMIT_MAX_REQUESTS:-100000000}"
 export SERVER_HOST="${SERVER_HOST:-127.0.0.1}"

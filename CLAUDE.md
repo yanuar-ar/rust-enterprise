@@ -29,9 +29,12 @@ architecture. Single crate: `src/lib.rs` (all logic + app factory) + a thin
 - **Observability**: JSON tracing (`observability::init_tracing`), Prometheus
   `/metrics` (`actix-web-prom`), `/health` + `/health/ready`.
 - **Auth**: stateless JWT (HS256, `jsonwebtoken` `rust_crypto` backend), argon2
-  password hashing (`src/security.rs`) run on a blocking thread. `auth` reuses
-  `UsersRepository` (same users table). `NotificationClient` is an example
-  third-party seam (best-effort; failure never fails registration).
+  password hashing (`src/security.rs`) run on a blocking thread. Argon2 cost is
+  **configurable** via `ARGON2_MEMORY_KIB` / `ARGON2_ITERATIONS` / `ARGON2_PARALLELISM`
+  (defaults follow OWASP: 19 MiB, t=2, p=1); params are built once in
+  `configure_app` and injected into the services. `auth` reuses `UsersRepository`
+  (same users table). `NotificationClient` is an example third-party seam
+  (best-effort; failure never fails registration).
 
 ## Conventions
 - **Tests mirror TS describe/it** via nested modules:
