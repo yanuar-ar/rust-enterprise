@@ -3,8 +3,8 @@
 // Usage: bun run tests/load/run.ts
 // Env:   BASE_URL (default http://127.0.0.1:8080), RPS (100), DURATION (60s)
 //
-// Assumes the API is already running. For a fully self-contained run that also
-// boots the API with a raised rate limit, use ./tests/load/load-test.sh.
+// Assumes the API is already running (start it with ./tests/load/serve.sh in
+// another terminal). ./tests/load/load-test.sh wraps this with a preflight check.
 
 import { mkdirSync } from "fs";
 import { resolve } from "path";
@@ -18,9 +18,7 @@ const DURATION = process.env.DURATION || "60s";
 const health = await fetch(`${BASE_URL}/health`).catch(() => null);
 if (!health || !health.ok) {
   console.error(`✖ API not reachable at ${BASE_URL}/health`);
-  console.error("  Start it first (with a high rate limit so the limiter doesn't skew results):");
-  console.error("    RATE_LIMIT_MAX_REQUESTS=100000000 cargo run");
-  console.error("  …or run the all-in-one wrapper: ./tests/load/load-test.sh");
+  console.error("  Start it in another terminal first: ./tests/load/serve.sh");
   process.exit(1);
 }
 console.log(`✔ API reachable at ${BASE_URL}`);

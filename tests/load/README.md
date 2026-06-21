@@ -22,27 +22,33 @@ Per step: **Avg, P50, P95, P99, Type, Pass, Fail, Throughput**. Plus an
 **E2E Total** (Avg/P50/P95/P99), **Success Rate**, **Throughput**
 (target / submit / completion), **Status**, and **Config**.
 
-## Quick start (one command)
+## Quick start (two terminals)
+Run the server and the load generator as **separate** top-level processes — this
+gives the server normal scheduling/QoS. (On macOS, a server backgrounded *inside*
+the load script inherits background QoS, gets pinned to efficiency cores, and
+collapses under load — so don't co-locate them.)
+
 ```bash
-docker compose up -d            # Postgres + Redis
-./tests/load/load-test.sh       # standard test: 100 TPS for 60s (rate limit off)
+docker compose up -d                 # Postgres + Redis
+
+# Terminal A — start the API (release build, rate limit off):
+./tests/load/serve.sh
+
+# Terminal B — run the standard test (100 TPS for 60s):
+./tests/load/load-test.sh
 ```
-Tune it with env vars:
+Tune the generator with env vars:
 ```bash
-RPS=10 DURATION=30s ./tests/load/load-test.sh
+RPS=80 DURATION=60s ./tests/load/load-test.sh
 ```
 
-**Standard test = 100 TPS for 60s**, with the rate limit effectively disabled
-(`RATE_LIMIT_MAX_REQUESTS` is raised automatically by the wrapper).
+**Standard test = 100 TPS for 60s.** `serve.sh` raises `RATE_LIMIT_MAX_REQUESTS`
+so the limiter doesn't skew results, and builds in **release** (argon2 is ~50×
+faster than a debug build — debug makes register/login appear to fail under load).
 
-## Against an already-running API
+## Against any running API
 ```bash
-# Run the API with a high rate limit so the limiter doesn't skew results:
-RATE_LIMIT_MAX_REQUESTS=100000000 cargo run
-
-# In another shell:
-cd tests/load && bun install   # (no deps, but creates the workspace) — optional
-BASE_URL=http://127.0.0.1:8080 RPS=5 DURATION=30s bun run tests/load/run.ts
+BASE_URL=http://your-host:8080 RPS=80 DURATION=60s bun run tests/load/run.ts
 ```
 
 Re-render the last run without re-testing:
@@ -55,7 +61,8 @@ bun run tests/load/report.ts tests/load/results/summary.json
   writing `results/summary.json`.
 - `run.ts` — Bun orchestrator: preflight `/health`, run k6, render the table.
 - `report.ts` — Bun reporter: turns `results/summary.json` into the Step Breakdown table.
-- `load-test.sh` — all-in-one wrapper (boots the API and tears it down).
+- `serve.sh` — starts the API in the foreground (release, rate limit off) for terminal A.
+- `load-test.sh` — runs the generator against the running API for terminal B.
 - `results/` — generated summaries (gitignored).
 
 ## Notes
@@ -63,17 +70,20 @@ bun run tests/load/report.ts tests/load/results/summary.json
   returns 429s and inflates the Fail counts.
 - Each iteration uses a unique email, so registrations don't collide.
 
-## Known result: 100 TPS on a single dev node
-The standard 100 TPS / 60s test **overwhelms a single-node dev setup** (~0% success):
-- `register` + `login` are **argon2-bound** (~300ms CPU each). On 8 cores the
-  sustainable rate is only a few dozen TPS for this flow.
-- Beyond that, hundreds of k6 VUs open connections faster than the server's
-  workers accept them, so most requests fail at the **TCP level** (status 0) — the
-  server logs only 2xx for the few it processes.
-- To actually serve 100 TPS: run multiple API instances behind a load balancer,
-  increase the sqlx pool size (`db::connect` max connections) and worker count,
-  and consider tuning argon2 params. A single dev box comfortably handles ~RPS 2–5
-  for this auth flow (100% success).
+## Measured capacity (release build, single 8-core dev node)
+| Target | Actual throughput | Success | E2E P99 | Verdict |
+|--------|-------------------|---------|---------|---------|
+| 50 TPS | ~50/s | ~100% | 0.3–1.1s | ✅ healthy |
+| 80 TPS | ~80/s | ~99.7% | ~0.24s | ✅ healthy |
+| 100 TPS | ~35/s | 96.8% of reduced load | ~68s | ❌ saturates |
+
+The sustainable ceiling for this argon2-heavy auth flow is **~80 TPS**; it falls off
+a cliff before 100 TPS (register/login are CPU-bound by argon2). To serve 100 TPS+:
+run multiple API instances behind a load balancer, raise the sqlx pool size and
+worker count, and/or tune argon2 parameters.
+
+**Always load test with a release build.** A debug build makes argon2 ~50× slower
+(register ~3s vs ~30ms), which collapses results and is not representative.
 
 [k6]: https://k6.io
 [Bun]: https://bun.sh
