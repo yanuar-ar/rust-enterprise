@@ -4,4 +4,6 @@
 //! declares and re-exports `controller`, `service`, `dto`, and (when needed)
 //! `repository`. Routes are registered via each controller's `configure(cfg)`.
 //!
-//! Modules are added in later implementation units: `health`, `users`, `auth`.
+//! Modules: `health`, `users`, `auth`.
+
+pub mod health;
