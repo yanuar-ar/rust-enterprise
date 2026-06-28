@@ -4,14 +4,17 @@ CRUD over user records — the canonical **repository pattern** reference for th
 template. Services depend on the `UsersRepository` *trait* (mockable), with a
 concrete sqlx implementation wired at startup.
 
-## Endpoints (`/users` scope)
-| Method | Path           | Auth | Description |
-|--------|----------------|------|-------------|
-| POST   | `/users`       | none | Create a user (hashes password, validates input). |
-| GET    | `/users`       | none | List users (paginated: `limit`, `offset`). |
-| GET    | `/users/{id}`  | none | Fetch one user. |
-| PUT    | `/users/{id}`  | none | Update name. |
-| DELETE | `/users/{id}`  | none | Delete a user. |
+## Endpoints (`/users` scope, mounted under the `/api/v1` version prefix)
+| Method | Path                  | Auth | Description |
+|--------|-----------------------|------|-------------|
+| POST   | `/api/v1/users`       | none | Create a user (hashes password, validates input). |
+| GET    | `/api/v1/users`       | none | List users (paginated: `limit`, `offset`). |
+| GET    | `/api/v1/users/{id}`  | none | Fetch one user. |
+| PUT    | `/api/v1/users/{id}`  | none | Update name. |
+| DELETE | `/api/v1/users/{id}`  | none | Delete a user. |
+
+The controller registers version-relative routes (`/users...`); the `/api/v1`
+prefix is applied once in `lib.rs::configure_app` (constant `openapi::API_V1`).
 
 ## Layers
 - `repository.rs` — `User` entity, `NewUser`, `UsersRepository` trait

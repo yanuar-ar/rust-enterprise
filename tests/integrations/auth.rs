@@ -43,7 +43,7 @@ mod full_flow {
 
         // Register → 201 + token, exactly one welcome notification sent.
         let resp = c
-            .post(app.url("/auth/register"))
+            .post(app.api_url("/auth/register"))
             .json(&json!({"email": "flow@test.com", "name": "Flow", "password": "supersecret"}))
             .send()
             .await
@@ -53,7 +53,7 @@ mod full_flow {
 
         // Login → 200 + token.
         let login: serde_json::Value = c
-            .post(app.url("/auth/login"))
+            .post(app.api_url("/auth/login"))
             .json(&json!({"email": "flow@test.com", "password": "supersecret"}))
             .send()
             .await
@@ -65,7 +65,7 @@ mod full_flow {
 
         // Protected /auth/me with token → 200.
         let me = c
-            .get(app.url("/auth/me"))
+            .get(app.api_url("/auth/me"))
             .bearer_auth(token)
             .send()
             .await
@@ -85,14 +85,14 @@ mod negatives {
         mount_welcome_ok(&app).await;
         let c = client();
 
-        c.post(app.url("/auth/register"))
+        c.post(app.api_url("/auth/register"))
             .json(&json!({"email": "wp@test.com", "name": "WP", "password": "supersecret"}))
             .send()
             .await
             .unwrap();
 
         let resp = c
-            .post(app.url("/auth/login"))
+            .post(app.api_url("/auth/login"))
             .json(&json!({"email": "wp@test.com", "password": "wrong-password"}))
             .send()
             .await
@@ -103,7 +103,7 @@ mod negatives {
     #[sqlx::test]
     async fn me_without_token_is_401(pool: PgPool) {
         let app = spawn_app(pool).await;
-        let resp = client().get(app.url("/auth/me")).send().await.unwrap();
+        let resp = client().get(app.api_url("/auth/me")).send().await.unwrap();
         assert_eq!(resp.status(), 401);
     }
 
@@ -122,7 +122,7 @@ mod negatives {
             .unwrap();
 
         let resp = client()
-            .post(app.url("/auth/register"))
+            .post(app.api_url("/auth/register"))
             .json(&json!({"email": "dupe@test.com", "name": "Dupe", "password": "supersecret"}))
             .send()
             .await
@@ -153,7 +153,7 @@ mod edge_cases {
             encode_token(uuid::Uuid::new_v4(), "ghost@test.com", &expired_settings).unwrap();
 
         let resp = client()
-            .get(app.url("/auth/me"))
+            .get(app.api_url("/auth/me"))
             .bearer_auth(token)
             .send()
             .await
@@ -168,15 +168,15 @@ mod edge_cases {
         let c = client();
 
         assert_eq!(
-            c.get(app.url("/health")).send().await.unwrap().status(),
+            c.get(app.api_url("/health")).send().await.unwrap().status(),
             200
         );
         assert_eq!(
-            c.get(app.url("/health")).send().await.unwrap().status(),
+            c.get(app.api_url("/health")).send().await.unwrap().status(),
             200
         );
 
-        let third = c.get(app.url("/health")).send().await.unwrap();
+        let third = c.get(app.api_url("/health")).send().await.unwrap();
         assert_eq!(third.status(), 429);
         assert!(third.headers().contains_key("retry-after"));
     }

@@ -10,10 +10,10 @@ The complete write+auth path, every iteration:
 
 | # | Step        | Type | What it does |
 |---|-------------|------|--------------|
-| 1 | Register    | Real | `POST /auth/register` — argon2 hash + DB insert. |
-| 2 | Login       | Real | `POST /auth/login` — argon2 verify, issue JWT. |
-| 3 | Get Profile | Real | `GET /auth/me`. |
-| 4 | List Users  | Real | `GET /users?limit=20`. |
+| 1 | Register    | Real | `POST /api/v1/auth/register` — argon2 hash + DB insert. |
+| 2 | Login       | Real | `POST /api/v1/auth/login` — argon2 verify, issue JWT. |
+| 3 | Get Profile | Real | `GET /api/v1/auth/me`. |
+| 4 | List Users  | Real | `GET /api/v1/users?limit=20`. |
 
 Two argon2 hashes per iteration. Because argon2 is **memory-hard** (19 MiB/hash),
 high concurrency saturates memory bandwidth and per-hash time balloons — so this
@@ -28,9 +28,9 @@ login, not measured), then the measured steady-state is authenticated reads:
 
 | # | Step        | Type | What it does |
 |---|-------------|------|--------------|
-| 1 | Get Profile | Real | `GET /auth/me` — JWT-validated. |
-| 2 | Get User    | Real | `GET /users/{id}`. |
-| 3 | List Users  | Real | `GET /users?limit=20`. |
+| 1 | Get Profile | Real | `GET /api/v1/auth/me` — JWT-validated. |
+| 2 | Get User    | Real | `GET /api/v1/users/{id}`. |
+| 3 | List Users  | Real | `GET /api/v1/users?limit=20`. |
 
 This is how real high-RPS traffic behaves — authenticate per session, reuse the
 JWT — so password hashing stays off the hot path. **Hits 100 TPS @ 100% with
@@ -81,7 +81,7 @@ bun run tests/load/report.ts tests/load/results/summary.json
 ## Files
 - `k6/throughput-flow.js` — default flow: auth-once then authenticated reads.
 - `k6/full-flow.js` — full register→login→profile→list every iteration.
-- `run.ts` — Bun orchestrator: preflight `/health`, run k6, render the table.
+- `run.ts` — Bun orchestrator: preflight `/api/v1/health`, run k6, render the table.
 - `report.ts` — Bun reporter: turns `results/summary.json` into the Step Breakdown table.
 - `serve.sh` — starts the API in the foreground (release, rate limit off) for terminal A.
 - `load-test.sh` — runs the generator against the running API for terminal B.

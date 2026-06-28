@@ -9,7 +9,7 @@ mod liveness {
     #[sqlx::test]
     async fn returns_200_ok(pool: PgPool) {
         let app = spawn_app(pool).await;
-        let resp = reqwest::get(app.url("/health")).await.unwrap();
+        let resp = reqwest::get(app.api_url("/health")).await.unwrap();
         assert_eq!(resp.status(), 200);
         let body: serde_json::Value = resp.json().await.unwrap();
         assert_eq!(body["status"], "ok");
@@ -22,7 +22,7 @@ mod readiness {
     #[sqlx::test]
     async fn reports_all_dependencies_up(pool: PgPool) {
         let app = spawn_app(pool).await;
-        let resp = reqwest::get(app.url("/health/ready")).await.unwrap();
+        let resp = reqwest::get(app.api_url("/health/ready")).await.unwrap();
         assert_eq!(resp.status(), 200);
         let body: serde_json::Value = resp.json().await.unwrap();
         assert_eq!(body["status"], "ready");
@@ -38,8 +38,9 @@ mod metrics {
     async fn endpoint_serves_prometheus_text(pool: PgPool) {
         let app = spawn_app(pool).await;
         // Make a request first so at least one metric is observed.
-        reqwest::get(app.url("/health")).await.unwrap();
+        reqwest::get(app.api_url("/health")).await.unwrap();
 
+        // `/metrics` is mounted by actix-web-prom outside the version scope.
         let resp = reqwest::get(app.url("/metrics")).await.unwrap();
         assert_eq!(resp.status(), 200);
         let body = resp.text().await.unwrap();

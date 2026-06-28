@@ -2,12 +2,15 @@
 
 Stateless JWT authentication: register, login, and a protected `/auth/me`.
 
-## Endpoints (`/auth` scope)
-| Method | Path             | Auth   | Description |
-|--------|------------------|--------|-------------|
-| POST   | `/auth/register` | none   | Create account (argon2 hash), fire welcome notification, return JWT. |
-| POST   | `/auth/login`    | none   | Verify credentials, return JWT. |
-| GET    | `/auth/me`       | Bearer | Current user (guarded by the `AuthUser` extractor). |
+## Endpoints (`/auth` scope, mounted under the `/api/v1` version prefix)
+| Method | Path                    | Auth   | Description |
+|--------|-------------------------|--------|-------------|
+| POST   | `/api/v1/auth/register` | none   | Create account (argon2 hash), fire welcome notification, return JWT. |
+| POST   | `/api/v1/auth/login`    | none   | Verify credentials, return JWT. |
+| GET    | `/api/v1/auth/me`       | Bearer | Current user (guarded by the `AuthUser` extractor). |
+
+The controller registers version-relative routes (`/auth/...`); the `/api/v1`
+prefix is applied once in `lib.rs::configure_app` (constant `openapi::API_V1`).
 
 ## Design notes
 - **Reuses `UsersRepository`** (same users table) — no separate auth repository.
