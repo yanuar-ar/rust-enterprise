@@ -16,8 +16,21 @@ pub struct TestApp {
 }
 
 impl TestApp {
+    /// Absolute URL for an unversioned path (e.g. `/metrics`).
     pub fn url(&self, path: &str) -> String {
         format!("{}{}", self.address, path)
+    }
+
+    /// Absolute URL for a versioned module endpoint, prepending the single-source
+    /// version prefix (`rust_enterprise::openapi::API_V1`). Pass the path relative
+    /// to the version scope, e.g. `api_url("/auth/login")`.
+    pub fn api_url(&self, path: &str) -> String {
+        format!(
+            "{}{}{}",
+            self.address,
+            rust_enterprise::openapi::API_V1,
+            path
+        )
     }
 }
 

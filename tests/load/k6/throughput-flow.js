@@ -12,6 +12,8 @@ import http from "k6/http";
 import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://127.0.0.1:8080";
+// All module routes live under the version prefix (see src/openapi.rs API_V1).
+const API = `${BASE_URL}/api/v1`;
 const RPS = parseInt(__ENV.RPS || "100", 10);
 const DURATION = __ENV.DURATION || "60s";
 
@@ -58,12 +60,12 @@ function session() {
   const password = "supersecret123";
 
   http.post(
-    `${BASE_URL}/auth/register`,
+    `${API}/auth/register`,
     JSON.stringify({ email, name: "VU", password }),
     { headers: h },
   );
   const login = http.post(
-    `${BASE_URL}/auth/login`,
+    `${API}/auth/login`,
     JSON.stringify({ email, password }),
     { headers: h },
   );
@@ -73,7 +75,7 @@ function session() {
   } catch (_e) {
     token = "";
   }
-  const me = http.get(`${BASE_URL}/auth/me`, {
+  const me = http.get(`${API}/auth/me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   let id = "";
@@ -101,15 +103,15 @@ export default function () {
   let ok = true;
 
   // Step 1 — Get Profile (Real, JWT-validated).
-  let r = http.get(`${BASE_URL}/auth/me`, auth);
+  let r = http.get(`${API}/auth/me`, auth);
   ok = record("profile", r, 200) && ok;
 
   // Step 2 — Get User by id (Real).
-  r = http.get(`${BASE_URL}/users/${s.id}`, auth);
+  r = http.get(`${API}/users/${s.id}`, auth);
   ok = record("get_user", r, 200) && ok;
 
   // Step 3 — List Users (Real).
-  r = http.get(`${BASE_URL}/users?limit=20`, auth);
+  r = http.get(`${API}/users?limit=20`, auth);
   ok = record("list", r, 200) && ok;
 
   e2e.add(Date.now() - start);

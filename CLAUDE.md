@@ -17,6 +17,13 @@ architecture. Single crate: `src/lib.rs` (all logic + app factory) + a thin
   → repository does data access. Entities stay in the repository layer.
 - **Modules** live in `src/modules/<name>/` each with its own `mod.rs` (no shared
   `modules.rs`). Routes register via each `controller::configure(cfg)`.
+- **API versioning**: all module routes are mounted under a single `/api/v1`
+  scope in `lib.rs::configure_app`. The prefix is defined **once** as
+  `openapi::API_V1` (the single knob — bump it to add `/api/v2`). Controllers keep
+  version-relative scopes (`/auth`, `/users`, `/health`) and `#[utoipa::path]`
+  attributes stay relative; the OpenAPI doc advertises the prefix via `servers`
+  (the `ServerAddon` modifier in `src/openapi.rs`). `/metrics`, `/swagger-ui`, and
+  `/api-docs/openapi.json` are **unversioned** (infra / docs).
 - **Dependency injection**: services hold `Arc<dyn XxxRepository>` (trait objects);
   each service + shared infra (`PgPool`, Redis pool, `Settings`) is a separate
   `web::Data`. Wired in `lib.rs::configure_app`. No DI-container crate.
@@ -27,7 +34,7 @@ architecture. Single crate: `src/lib.rs` (all logic + app factory) + a thin
   span), `rate_limit` (Redis fixed-window, 429 + Retry-After, fail-open), `auth`
   (`AuthUser` extractor + the canonical JWT encode/decode/Claims).
 - **Observability**: JSON tracing (`observability::init_tracing`), Prometheus
-  `/metrics` (`actix-web-prom`), `/health` + `/health/ready`.
+  `/metrics` (`actix-web-prom`, unversioned), `/api/v1/health` + `/api/v1/health/ready`.
 - **Auth**: stateless JWT (HS256, `jsonwebtoken` `rust_crypto` backend), argon2
   password hashing (`src/security.rs`) run on a blocking thread. Argon2 cost is
   **configurable** via `ARGON2_MEMORY_KIB` / `ARGON2_ITERATIONS` / `ARGON2_PARALLELISM`

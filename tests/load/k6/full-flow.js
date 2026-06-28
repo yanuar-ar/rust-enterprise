@@ -15,6 +15,8 @@ import http from "k6/http";
 import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://127.0.0.1:8080";
+// All module routes live under the version prefix (see src/openapi.rs API_V1).
+const API = `${BASE_URL}/api/v1`;
 const RPS = parseInt(__ENV.RPS || "100", 10);
 const DURATION = __ENV.DURATION || "60s";
 
@@ -75,7 +77,7 @@ export default function () {
 
   // Step 1 — Register (Real): create an account.
   let res = http.post(
-    `${BASE_URL}/auth/register`,
+    `${API}/auth/register`,
     JSON.stringify({ email, name: "Load Test", password }),
     { headers },
   );
@@ -83,7 +85,7 @@ export default function () {
 
   // Step 2 — Login (Real): exchange credentials for a JWT.
   res = http.post(
-    `${BASE_URL}/auth/login`,
+    `${API}/auth/login`,
     JSON.stringify({ email, password }),
     { headers },
   );
@@ -96,13 +98,13 @@ export default function () {
   }
 
   // Step 3 — Get Profile (Real): call the protected route with the JWT.
-  res = http.get(`${BASE_URL}/auth/me`, {
+  res = http.get(`${API}/auth/me`, {
     headers: { ...headers, Authorization: `Bearer ${token}` },
   });
   ok = record("profile", res, 200) && ok;
 
   // Step 4 — List Users (Real): read-side query.
-  res = http.get(`${BASE_URL}/users?limit=20`, { headers });
+  res = http.get(`${API}/users?limit=20`, { headers });
   ok = record("list", res, 200) && ok;
 
   e2e.add(Date.now() - start);

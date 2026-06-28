@@ -23,8 +23,8 @@ export BASE_URL="${BASE_URL:-http://127.0.0.1:8080}"
 export RPS="${RPS:-100}"
 export DURATION="${DURATION:-60s}"
 
-if ! curl -sf "${BASE_URL}/health" >/dev/null 2>&1; then
-  echo "✖ API not reachable at ${BASE_URL}/health" >&2
+if ! curl -sf "${BASE_URL}/api/v1/health" >/dev/null 2>&1; then
+  echo "✖ API not reachable at ${BASE_URL}/api/v1/health" >&2
   echo "  Start it in another terminal first:" >&2
   echo "    ./tests/load/serve.sh" >&2
   exit 1

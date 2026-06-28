@@ -21,7 +21,7 @@ mod crud {
 
             // Create
             let resp = c
-                .post(app.url("/users"))
+                .post(app.api_url("/users"))
                 .json(&json!({"email": "crud@test.com", "name": "Crud", "password": "supersecret"}))
                 .send()
                 .await
@@ -34,7 +34,7 @@ mod crud {
 
             // Get
             let got: serde_json::Value = c
-                .get(app.url(&format!("/users/{id}")))
+                .get(app.api_url(&format!("/users/{id}")))
                 .send()
                 .await
                 .unwrap()
@@ -45,7 +45,7 @@ mod crud {
 
             // List
             let list: serde_json::Value = c
-                .get(app.url("/users"))
+                .get(app.api_url("/users"))
                 .send()
                 .await
                 .unwrap()
@@ -56,7 +56,7 @@ mod crud {
 
             // Update
             let updated: serde_json::Value = c
-                .put(app.url(&format!("/users/{id}")))
+                .put(app.api_url(&format!("/users/{id}")))
                 .json(&json!({"name": "Renamed"}))
                 .send()
                 .await
@@ -68,7 +68,7 @@ mod crud {
 
             // Delete
             let del = c
-                .delete(app.url(&format!("/users/{id}")))
+                .delete(app.api_url(&format!("/users/{id}")))
                 .send()
                 .await
                 .unwrap();
@@ -76,7 +76,7 @@ mod crud {
 
             // Confirm gone
             let after = c
-                .get(app.url(&format!("/users/{id}")))
+                .get(app.api_url(&format!("/users/{id}")))
                 .send()
                 .await
                 .unwrap();
@@ -93,10 +93,20 @@ mod crud {
             let c = client();
             let body = json!({"email": "dup@test.com", "name": "Dup", "password": "supersecret"});
 
-            let first = c.post(app.url("/users")).json(&body).send().await.unwrap();
+            let first = c
+                .post(app.api_url("/users"))
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
             assert_eq!(first.status(), 201);
 
-            let second = c.post(app.url("/users")).json(&body).send().await.unwrap();
+            let second = c
+                .post(app.api_url("/users"))
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
             assert_eq!(second.status(), 409);
         }
 
@@ -104,7 +114,7 @@ mod crud {
         async fn get_missing_is_404(pool: PgPool) {
             let app = spawn_app(pool).await;
             let resp = client()
-                .get(app.url(&format!("/users/{}", uuid::Uuid::new_v4())))
+                .get(app.api_url(&format!("/users/{}", uuid::Uuid::new_v4())))
                 .send()
                 .await
                 .unwrap();
@@ -115,7 +125,7 @@ mod crud {
         async fn invalid_payload_is_422(pool: PgPool) {
             let app = spawn_app(pool).await;
             let resp = client()
-                .post(app.url("/users"))
+                .post(app.api_url("/users"))
                 .json(&json!({"email": "not-an-email", "name": "X", "password": "short"}))
                 .send()
                 .await

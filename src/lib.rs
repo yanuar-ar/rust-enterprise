@@ -79,9 +79,16 @@ pub fn configure_app(cfg: &mut web::ServiceConfig, deps: &AppDeps) {
         .app_data(web::Data::new(deps.redis.clone()))
         .app_data(web::Data::new(user_service))
         .app_data(web::Data::new(auth_service))
-        .configure(modules::health::controller::configure)
-        .configure(modules::users::controller::configure)
-        .configure(modules::auth::controller::configure)
+        // All module routes are mounted under a single version scope; the prefix
+        // is defined once in `openapi::API_V1`. Controllers keep version-relative
+        // scopes (`/auth`, `/users`, `/health`). `/metrics`, Swagger UI, and the
+        // OpenAPI JSON stay unversioned (infra / docs).
+        .service(
+            web::scope(openapi::API_V1)
+                .configure(modules::health::controller::configure)
+                .configure(modules::users::controller::configure)
+                .configure(modules::auth::controller::configure),
+        )
         .service(
             SwaggerUi::new("/swagger-ui/{_:.*}")
                 .url("/api-docs/openapi.json", openapi::ApiDoc::openapi()),

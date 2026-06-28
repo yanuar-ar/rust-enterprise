@@ -26,15 +26,18 @@ cargo run                            # serves on http://127.0.0.1:8080
 Open Swagger UI at <http://localhost:8080/swagger-ui/>.
 
 ## Example requests
+All module routes are served under the `/api/v1` version prefix (defined once as
+`API_V1` in `src/openapi.rs`). `/metrics`, `/swagger-ui`, and `/api-docs` stay
+unversioned.
 ```bash
-curl localhost:8080/health
-curl -X POST localhost:8080/auth/register \
+curl localhost:8080/api/v1/health
+curl -X POST localhost:8080/api/v1/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"email":"a@b.com","name":"Alice","password":"supersecret"}'
-TOKEN=$(curl -s -X POST localhost:8080/auth/login \
+TOKEN=$(curl -s -X POST localhost:8080/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"a@b.com","password":"supersecret"}' | jq -r .access_token)
-curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
+curl localhost:8080/api/v1/auth/me -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Testing

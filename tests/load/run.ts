@@ -26,9 +26,9 @@ const SCRIPT =
     ? "tests/load/k6/full-flow.js"
     : "tests/load/k6/throughput-flow.js";
 
-const health = await fetch(`${BASE_URL}/health`).catch(() => null);
+const health = await fetch(`${BASE_URL}/api/v1/health`).catch(() => null);
 if (!health || !health.ok) {
-  console.error(`✖ API not reachable at ${BASE_URL}/health`);
+  console.error(`✖ API not reachable at ${BASE_URL}/api/v1/health`);
   console.error("  Start it in another terminal first: ./tests/load/serve.sh");
   process.exit(1);
 }
